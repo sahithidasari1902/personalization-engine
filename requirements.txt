@@ -1,0 +1,7 @@
+# No third-party dependencies required.
+# engine/llm_classifier.py uses urllib (stdlib) to call the Anthropic API
+# so this repo has zero install friction. If you prefer the official SDK,
+# `pip install anthropic` and swap the request block in llm_classifier.py.
+#
+# Dev/test only:
+pytest>=7.0

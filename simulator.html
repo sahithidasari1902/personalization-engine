@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Shopper state console</title>
+<style>
+  :root{
+    --bg:#10141b; --panel:#171d27; --panel-alt:#1b2330; --line:#2a3341;
+    --text:#e7eaef; --text-dim:#8b94a3; --text-faint:#5c6472;
+    --amber:#e8a33d; --teal:#3fa9a0; --coral:#d2694a; --violet:#8b7fd1; --slate:#6c94b8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, "Segoe UI", system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+  .wrap{max-width:1040px;margin:0 auto;padding:28px 24px 48px;}
+  .topbar{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:22px;}
+  .topbar h1{font-family:var(--mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim);margin:0;font-weight:600;}
+  .topbar .sid{font-family:var(--mono);font-size:12px;color:var(--text-faint);}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media(max-width:820px){.grid{grid-template-columns:1fr;}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 20px;}
+  .panel h2{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-faint);margin:0 0 14px;font-weight:600;}
+  .field{margin-bottom:14px;}
+  .field-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text-dim);margin-bottom:5px;}
+  .field-row b{color:var(--text);font-family:var(--mono);font-weight:600;}
+  select, input[type=range]{width:100%;}
+  select{background:var(--panel-alt);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-family:var(--sans);font-size:13px;}
+  input[type=range]{accent-color:var(--amber);height:4px;}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--text-dim);}
+  .toggle-row:last-child{border-bottom:none;}
+  .switch{position:relative;width:36px;height:20px;flex:none;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider-pill{position:absolute;inset:0;background:var(--panel-alt);border:1px solid var(--line);border-radius:20px;cursor:pointer;transition:.15s;}
+  .slider-pill:before{content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;background:var(--text-faint);border-radius:50%;transition:.15s;}
+  .switch input:checked + .slider-pill{background:rgba(232,163,61,.18);border-color:var(--amber);}
+  .switch input:checked + .slider-pill:before{transform:translateX(16px);background:var(--amber);}
+  .section-gap{margin-top:20px;}
+  .bars{display:flex;flex-direction:column;gap:10px;}
+  .bar-row .lbl{display:flex;justify-content:space-between;font-size:12px;font-family:var(--mono);color:var(--text-dim);margin-bottom:4px;}
+  .bar-track{height:8px;background:var(--panel-alt);border-radius:4px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:4px;transition:width .25s ease;}
+  .verdict{margin-top:16px;padding-top:16px;border-top:1px solid var(--line);}
+  .verdict-empty{font-size:13px;color:var(--text-faint);font-family:var(--mono);}
+  .badge{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:20px;font-weight:600;}
+  .conf{font-family:var(--mono);font-size:12px;color:var(--text-dim);margin-left:8px;}
+  .ev-list{margin:10px 0;padding:0;list-style:none;font-size:13px;color:var(--text-dim);}
+  .ev-list li{padding:4px 0 4px 14px;position:relative;}
+  .ev-list li:before{content:"›";position:absolute;left:0;color:var(--text-faint);}
+  .action-box{background:var(--panel-alt);border-left:2px solid var(--amber);border-radius:0 4px 4px 0;padding:10px 12px;font-size:13px;margin-top:10px;}
+  .action-box .k{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);display:block;margin-bottom:4px;}
+  .rationale{font-size:12px;color:var(--text-faint);margin-top:8px;font-style:italic;}
+  button.classify{width:100%;margin-top:16px;background:var(--amber);color:#3a2408;border:none;border-radius:4px;padding:10px;font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;cursor:pointer;}
+  button.classify:disabled{opacity:.5;cursor:default;}
+  button.classify:hover:not(:disabled){filter:brightness(1.08);}
+  .apikey{font-size:11px;color:var(--text-faint);margin-top:8px;font-family:var(--mono);}
+  .apikey input{width:100%;background:var(--panel-alt);border:1px solid var(--line);color:var(--text);border-radius:4px;padding:5px 8px;font-family:var(--mono);font-size:11px;margin-top:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>Shopper state console — live simulator</h1>
+    <span class="sid" id="sid"></span>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Session controls</h2>
+
+      <div class="field">
+        <div class="field-row"><span>Referrer channel</span></div>
+        <select id="referrer">
+          <option value="organic">Organic / Google</option>
+          <option value="direct">Direct</option>
+          <option value="email">Email / newsletter</option>
+          <option value="coupon">Coupon / affiliate site</option>
+          <option value="social">Social</option>
+        </select>
+      </div>
+
+      <div class="toggle-row">
+        <span>Returning customer</span>
+        <label class="switch"><input type="checkbox" id="returning"><span class="slider-pill"></span></label>
+      </div>
+      <div class="field section-gap">
+        <div class="field-row"><span>Lifetime orders</span><b id="ordersOut">0</b></div>
+        <input type="range" id="orders" min="0" max="15" value="0" step="1">
+      </div>
+      <div class="field">
+        <div class="field-row"><span>Lifetime value ($)</span><b id="ltvOut">0</b></div>
+        <input type="range" id="ltv" min="0" max="1200" value="0" step="10">
+      </div>
+      <div class="field">
+        <div class="field-row"><span>Days since last order</span><b id="daysOut">n/a</b></div>
+        <input type="range" id="days" min="0" max="365" value="365" step="1">
+      </div>
+
+      <h2 class="section-gap">Browsing behavior</h2>
+      <div class="field">
+        <div class="field-row"><span>Unique products viewed</span><b id="uniqOut">2</b></div>
+        <input type="range" id="uniq" min="0" max="8" value="2" step="1">
+      </div>
+      <div class="field">
+        <div class="field-row"><span>Repeat views (revisits)</span><b id="repeatOut">0</b></div>
+        <input type="range" id="repeat" min="0" max="6" value="0" step="1">
+      </div>
+      <div class="field">
+        <div class="field-row"><span>Avg product dwell (sec)</span><b id="dwellOut">15</b></div>
+        <input type="range" id="dwell" min="0" max="150" value="15" step="5">
+      </div>
+      <div class="toggle-row">
+        <span>Scrolled to reviews / specs</span>
+        <label class="switch"><input type="checkbox" id="reviews"><span class="slider-pill"></span></label>
+      </div>
+
+      <h2 class="section-gap">Cart, checkout &amp; discounts</h2>
+      <div class="field">
+        <div class="field-row"><span>Cart value ($)</span><b id="cartOut">0</b></div>
+        <input type="range" id="cart" min="0" max="300" value="0" step="5">
+      </div>
+      <div class="field">
+        <div class="field-row"><span>Checkout furthest step</span></div>
+        <select id="step">
+          <option value="">Not started</option>
+          <option value="checkout_start">Checkout start</option>
+          <option value="shipping_info">Shipping info</option>
+          <option value="payment_info">Payment info</option>
+          <option value="review">Review</option>
+        </select>
+      </div>
+      <div class="toggle-row">
+        <span>Exit-intent fired</span>
+        <label class="switch"><input type="checkbox" id="exitintent"><span class="slider-pill"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Purchase completed</span>
+        <label class="switch"><input type="checkbox" id="purchased"><span class="slider-pill"></span></label>
+      </div>
+      <div class="field section-gap">
+        <div class="field-row"><span>Coupon attempts</span><b id="coupOut">0</b></div>
+        <input type="range" id="coup" min="0" max="5" value="0" step="1">
+      </div>
+      <div class="field">
+        <div class="field-row"><span>Coupon successes</span><b id="coupsOut">0</b></div>
+        <input type="range" id="coups" min="0" max="3" value="0" step="1">
+      </div>
+
+      <div class="apikey">
+        Claude API key (only used for the "classify with Claude" call below — kept in this browser tab only)
+        <input type="password" id="apikey" placeholder="sk-ant-...">
+      </div>
+      <button class="classify" id="classifyBtn">Classify with Claude →</button>
+    </div>
+
+    <div class="panel">
+      <h2>Rule-engine readout (updates live)</h2>
+      <div class="bars" id="bars"></div>
+
+      <div class="verdict" id="verdict">
+        <p class="verdict-empty">// press "classify with Claude" for a narrated verdict, confidence, and recommended nudge</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATE_DEFS = {
+  browser: {label:'Browser', color:'var(--slate)', action:'Surface bestsellers / editorial content and a low-friction email capture; avoid discounting.'},
+  comparer: {label:'Comparer', color:'var(--teal)', action:'Show a comparison table, trust signals (reviews, warranty, size guide), and live chat/quiz to break the tie.'},
+  discount_seeker: {label:'Discount seeker', color:'var(--amber)', action:'Surface a real, time-boxed offer (e.g. first-order code or free shipping threshold) to convert without over-discounting.'},
+  cart_abandoner: {label:'Cart abandoner', color:'var(--coral)', action:'Trigger exit-intent offer + abandoned-cart email/SMS sequence; address likely friction (shipping cost, payment options).'},
+  loyal_customer: {label:'Loyal customer', color:'var(--violet)', action:'Fast-track checkout, offer loyalty perks/early access, avoid generic acquisition discounts that erode margin.'},
+};
+
+function readFeatures(){
+  const $ = id => document.getElementById(id);
+  const referrerMap = {organic:'google / organic', direct:'direct', email:'email / newsletter', coupon:'honey.com / affiliate', social:'social'};
+  const returning = $('returning').checked;
+  const days = $('days').value == 365 && !returning ? null : Number($('days').value);
+  return {
+    is_returning_customer: returning,
+    lifetime_orders: Number($('orders').value),
+    lifetime_value: Number($('ltv').value),
+    days_since_last_order: returning ? Number($('days').value) : null,
+    referrer: referrerMap[$('referrer').value],
+    came_from_coupon_site: $('referrer').value === 'coupon',
+    unique_products_viewed: Number($('uniq').value),
+    repeat_product_views: Number($('repeat').value),
+    avg_product_dwell_seconds: Number($('dwell').value),
+    viewed_reviews_or_specs: $('reviews').checked,
+    cart_adds: Number($('cart').value) > 0 ? 1 : 0,
+    cart_value: Number($('cart').value),
+    checkout_started: $('step').value !== '',
+    checkout_furthest_step: $('step').value || null,
+    exit_intent_fired: $('exitintent').checked,
+    purchased: $('purchased').checked,
+    coupon_attempts: Number($('coup').value),
+    coupon_successes: Number($('coups').value),
+  };
+}
+
+// Direct JS port of engine/rules.py::score_states
+function scoreStates(f){
+  const scores = {}, evidence = {};
+  Object.keys(STATE_DEFS).forEach(k => { scores[k]=0; evidence[k]=[]; });
+  const add = (s,p,why) => { scores[s]+=p; evidence[s].push(why); };
+
+  if (f.is_returning_customer && f.lifetime_orders >= 3)
+    add('loyal_customer', 35, `${f.lifetime_orders} past orders, $${f.lifetime_value} lifetime value`);
+  if (f.is_returning_customer && f.days_since_last_order !== null && f.days_since_last_order <= 60)
+    add('loyal_customer', 20, `last order only ${f.days_since_last_order} days ago`);
+  if (f.purchased) add('loyal_customer', 25, 'completed a purchase this session');
+  if (f.checkout_started && f.avg_product_dwell_seconds < 20 && f.unique_products_viewed <= 2)
+    add('loyal_customer', 10, 'fast, low-deliberation path to checkout (knows what they want)');
+
+  if (f.cart_adds > 0 && !f.purchased)
+    add('cart_abandoner', 30, `added to cart ($${f.cart_value}) without completing purchase`);
+  if (f.checkout_started && !f.purchased)
+    add('cart_abandoner', 25, `started checkout, furthest step reached: ${f.checkout_furthest_step}`);
+  if (f.exit_intent_fired) add('cart_abandoner', 25, 'exit-intent signal fired mid-checkout');
+  if (f.is_returning_customer && f.days_since_last_order > 180 && f.cart_adds > 0)
+    add('cart_abandoner', 10, `lapsed customer (${f.days_since_last_order}d) re-engaging then stalling`);
+
+  if (f.came_from_coupon_site) add('discount_seeker', 30, `arrived via coupon/affiliate channel (${f.referrer})`);
+  if (f.coupon_attempts >= 2) add('discount_seeker', 30, `tried ${f.coupon_attempts} different coupon codes`);
+  else if (f.coupon_attempts === 1) add('discount_seeker', 15, 'attempted one coupon code');
+  if (f.coupon_attempts > 0 && f.coupon_successes === 0) add('discount_seeker', 15, 'all coupon attempts failed but kept trying');
+
+  if (f.unique_products_viewed >= 3 && f.repeat_product_views >= 2)
+    add('comparer', 30, `revisited ${f.repeat_product_views} products across ${f.unique_products_viewed} unique SKUs`);
+  if (f.avg_product_dwell_seconds >= 40) add('comparer', 20, `avg ${f.avg_product_dwell_seconds}s dwell per product (high deliberation)`);
+  if (f.viewed_reviews_or_specs) add('comparer', 20, 'scrolled to reviews/specs sections');
+  if (f.cart_adds === 0 && f.unique_products_viewed >= 3) add('comparer', 10, 'evaluating multiple SKUs without committing to cart');
+
+  if (f.unique_products_viewed >= 2 && f.avg_product_dwell_seconds < 30 && f.cart_adds === 0)
+    add('browser', 30, `light dwell (${f.avg_product_dwell_seconds}s avg) across ${f.unique_products_viewed} products, no cart activity`);
+  if (!f.is_returning_customer && f.coupon_attempts === 0 && f.cart_adds === 0)
+    add('browser', 20, 'new visitor, no purchase-intent signals yet');
+  if (f.unique_products_viewed <= 3) add('browser', 10, 'narrow, shallow navigation pattern');
+
+  return {scores, evidence};
+}
+
+function renderBars(scores){
+  const max = Math.max(...Object.values(scores), 1);
+  const ranked = Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('bars').innerHTML = ranked.map(([k,v])=>{
+    const d = STATE_DEFS[k];
+    const pct = Math.round((v/max)*100);
+    return `<div class="bar-row">
+      <div class="lbl"><span>${d.label}</span><span>${v}</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${d.color}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+let currentFeatures, currentScored;
+function recompute(){
+  const $ = id => document.getElementById(id);
+  $('ordersOut').textContent = $('orders').value;
+  $('ltvOut').textContent = Number($('ltv').value).toLocaleString();
+  $('daysOut').textContent = $('returning').checked ? $('days').value : 'n/a';
+  $('uniqOut').textContent = $('uniq').value;
+  $('repeatOut').textContent = $('repeat').value;
+  $('dwellOut').textContent = $('dwell').value;
+  $('cartOut').textContent = $('cart').value;
+  $('coupOut').textContent = $('coup').value;
+  $('coupsOut').textContent = $('coups').value;
+
+  currentFeatures = readFeatures();
+  currentScored = scoreStates(currentFeatures);
+  renderBars(currentScored.scores);
+}
+
+document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', recompute));
+recompute();
+document.getElementById('sid').textContent = 'session: ' + Math.random().toString(16).slice(2,10);
+
+const SYSTEM_PROMPT = `You are a senior lifecycle/CRO marketer's assistant. You are given, for one shopping session: extracted behavioral features, and rule-engine scores + evidence for five candidate shopper states. Your job is ONLY to interpret this pre-computed evidence -- do not invent facts not present in the input.
+
+Return strictly valid JSON, no markdown fences, matching this shape:
+{"state":"<browser|comparer|discount_seeker|cart_abandoner|loyal_customer>","confidence":<0-1>,"secondary_state":"<one of the five, or null>","evidence_summary":["..."],"recommended_action":"<concrete nudge specific to this session>","rationale":"<1-2 sentence explanation of why this state won over the runner-up>"}
+
+confidence should reflect how clearly the top state's score separates from the runner-up, not just raw score magnitude. evidence_summary must only restate the given facts in your own words. recommended_action must reference this session's specific numbers (cart value, step reached, coupon count, etc.), not generic copy.`;
+
+async function classify(){
+  const btn = document.getElementById('classifyBtn');
+  const key = document.getElementById('apikey').value.trim();
+  btn.disabled = true; btn.textContent = 'Classifying…';
+  const verdictEl = document.getElementById('verdict');
+
+  const userPrompt = JSON.stringify({
+    features: currentFeatures,
+    rule_scores: currentScored.scores,
+    rule_evidence: currentScored.evidence,
+  }, null, 2);
+
+  try{
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{
+        'content-type':'application/json',
+        ...(key ? {'x-api-key': key, 'anthropic-version':'2023-06-01'} : {})
+      },
+      body: JSON.stringify({
+        model:'claude-sonnet-4-6',
+        max_tokens:500,
+        system: SYSTEM_PROMPT,
+        messages:[{role:'user', content:userPrompt}]
+      })
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message || 'API error');
+    const text = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    const clean = text.trim().replace(/^```json/,'').replace(/```$/,'').trim();
+    const result = JSON.parse(clean);
+    renderVerdict(result);
+  }catch(err){
+    verdictEl.innerHTML = `<p class="verdict-empty" style="color:var(--coral)">// classify failed: ${(err.message||err).toString().slice(0,160)}</p>`;
+  }finally{
+    btn.disabled = false; btn.textContent = 'Classify with Claude →';
+  }
+}
+
+function renderVerdict(r){
+  const d = STATE_DEFS[r.state] || {label:r.state, color:'var(--text-dim)'};
+  const conf = Math.round((r.confidence||0)*100);
+  let html = `<span class="badge" style="background:${d.color};color:#10141b">${d.label}</span><span class="conf">confidence ${conf}%</span>`;
+  if (r.secondary_state) {
+    const sd = STATE_DEFS[r.secondary_state];
+    html += `<span class="conf">· secondary: ${sd ? sd.label : r.secondary_state}</span>`;
+  }
+  html += `<ul class="ev-list">${(r.evidence_summary||[]).map(e=>`<li>${e}</li>`).join('')}</ul>`;
+  html += `<div class="action-box"><span class="k">Recommended action</span>${r.recommended_action||''}</div>`;
+  html += `<p class="rationale">${r.rationale||''}</p>`;
+  document.getElementById('verdict').innerHTML = html;
+}
+
+document.getElementById('classifyBtn').addEventListener('click', classify);
+</script>
+</body>
+</html>
